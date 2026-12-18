@@ -9,7 +9,8 @@ export async function signInWithGoogle() {
 }
 
 export async function signOut() {
-  const { error } = await supabase.auth.signOut();
+  // scope 'local': sai só neste dispositivo, sem derrubar as sessões do usuário nos outros.
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) throw error;
 }
 

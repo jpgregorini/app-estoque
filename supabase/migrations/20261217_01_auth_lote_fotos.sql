@@ -7,7 +7,7 @@
 
 -- 1) Novas colunas em produtos (todas nullable) -----------------------------
 alter table produtos add column if not exists responsavel text;
-alter table produtos add column if not exists responsavel_id uuid default auth.uid() references auth.users(id);
+alter table produtos add column if not exists responsavel_id uuid default auth.uid() references auth.users(id) on delete set null;
 alter table produtos add column if not exists lote text;
 alter table produtos add column if not exists vencimento date;
 alter table produtos add column if not exists foto_frente_path text;

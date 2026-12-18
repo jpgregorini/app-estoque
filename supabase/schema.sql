@@ -12,7 +12,7 @@ create table if not exists produtos (
   peso_volume_unidade numeric check (peso_volume_unidade is null or peso_volume_unidade > 0),
   unidade_medida text check (unidade_medida is null or unidade_medida in ('g', 'ml', 'kg', 'l')),
   responsavel text,
-  responsavel_id uuid default auth.uid() references auth.users(id),
+  responsavel_id uuid default auth.uid() references auth.users(id) on delete set null,
   lote text,
   vencimento date,
   foto_frente_path text,

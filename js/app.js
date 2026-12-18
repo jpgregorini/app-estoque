@@ -94,21 +94,26 @@ function resizeImageForUpload(file, maxDimension = 1600, quality = 0.8) {
     reader.onload = () => {
       img.onerror = () => reject(new Error('Falha ao carregar imagem'));
       img.onload = () => {
-        const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        canvas.toBlob((blob) => {
-          if (!blob) {
-            reject(new Error('Falha ao comprimir imagem'));
-            return;
-          }
-          blobToBase64(blob)
-            .then((base64) => resolve({ base64, mediaType: 'image/jpeg', blob }))
-            .catch(reject);
-        }, 'image/jpeg', quality);
+        // Exceção síncrona dentro de um handler não rejeita a Promise: sem o try/catch ela ficaria pendente.
+        try {
+          const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob((blob) => {
+            if (!blob) {
+              reject(new Error('Falha ao comprimir imagem'));
+              return;
+            }
+            blobToBase64(blob)
+              .then((base64) => resolve({ base64, mediaType: 'image/jpeg', blob }))
+              .catch(reject);
+          }, 'image/jpeg', quality);
+        } catch (err) {
+          reject(err);
+        }
       };
       img.src = reader.result;
     };

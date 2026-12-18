@@ -58,12 +58,20 @@ export default async function handler(req, res) {
 
   try {
     const { data, error } = await supabase.auth.getUser(token);
+    // O supabase-js não lança em falha de rede/5xx do Auth: devolve AuthRetryableFetchError em `error`.
+    if (error?.name === 'AuthRetryableFetchError') {
+      console.error('Supabase Auth indisponível ao validar token:', error);
+      res.status(503).json({ error: 'Serviço de autenticação indisponível, tente de novo' });
+      return;
+    }
     if (error || !data?.user) {
       res.status(401).json({ error: 'Não autenticado' });
       return;
     }
-  } catch {
-    res.status(401).json({ error: 'Não autenticado' });
+  } catch (err) {
+    // Falha de rede/indisponibilidade do Supabase Auth não é token inválido: não derruba a sessão do cliente.
+    console.error('Falha ao validar token no Supabase Auth:', err);
+    res.status(503).json({ error: 'Serviço de autenticação indisponível, tente de novo' });
     return;
   }
 
