@@ -8,75 +8,88 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
-  <header>
+  <section id="login-section">
     <h1>Contagem de Estoque</h1>
-    <button id="export-btn" disabled>Exportar tabela</button>
-  </header>
+    <p>Entre com sua conta Google para contar o estoque.</p>
+    <button id="login-btn" type="button">Entrar com Google</button>
+    <p id="login-error" role="alert" hidden></p>
+  </section>
 
-  <main>
-    <section id="capture-section">
-      <label for="photo-input" class="photo-button">📷 Tirar Foto</label>
-      <input type="file" id="photo-input" accept="image/*" capture="environment" hidden />
-    </section>
-
-    <section id="preview-section" hidden>
-      <div id="preview-card">
-        <div id="catalog-badge" class="badge"></div>
-        <div id="duplicate-badge" class="badge" hidden></div>
-        <label>Nome do produto
-          <input type="text" id="preview-nome" />
-        </label>
-        <label>Tipo
-          <select id="preview-tipo">
-            <option value="seco">Seco</option>
-            <option value="resfriado">Resfriado</option>
-            <option value="congelado">Congelado</option>
-          </select>
-        </label>
-        <label>Quantidade
-          <input type="text" id="preview-quantidade" inputmode="numeric" pattern="[0-9]*" />
-        </label>
-        <label>Peso/volume por unidade
-          <input type="text" id="preview-peso-volume" inputmode="decimal" />
-        </label>
-        <label>Unidade
-          <select id="preview-unidade">
-            <option value="">-</option>
-            <option value="g">g</option>
-            <option value="ml">ml</option>
-            <option value="kg">kg</option>
-            <option value="l">l</option>
-          </select>
-        </label>
-        <button id="add-btn">Adicionar</button>
+  <div id="app-section" hidden>
+    <header>
+      <h1>Contagem de Estoque</h1>
+      <div id="header-actions">
+        <span id="user-name"></span>
+        <button id="logout-btn" type="button">Sair</button>
+        <button id="export-btn" disabled>Exportar tabela</button>
       </div>
-    </section>
+    </header>
 
-    <div id="toast" hidden></div>
+    <main>
+      <section id="capture-section">
+        <label for="photo-input" class="photo-button">📷 Tirar Foto</label>
+        <input type="file" id="photo-input" accept="image/*" capture="environment" hidden />
+      </section>
 
-    <section id="table-section">
-      <div id="search-bar">
-        <input type="text" id="search-input" inputmode="search" autocomplete="off" placeholder="Pesquisar produto..." />
-        <button id="search-clear" type="button" aria-label="Limpar pesquisa" hidden>&#10005;</button>
-      </div>
-      <table id="produtos-table">
-        <thead>
-          <tr>
-            <th>Nome</th>
-            <th>Tipo</th>
-            <th>Quantidade</th>
-            <th>Lote</th>
-            <th>Vencimento</th>
-            <th>Responsável</th>
-            <th>Criado em</th>
-            <th>Qtd (KG/L)</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody id="produtos-tbody"></tbody>
-      </table>
-    </section>
-  </main>
+      <section id="preview-section" hidden>
+        <div id="preview-card">
+          <div id="catalog-badge" class="badge"></div>
+          <div id="duplicate-badge" class="badge" hidden></div>
+          <label>Nome do produto
+            <input type="text" id="preview-nome" />
+          </label>
+          <label>Tipo
+            <select id="preview-tipo">
+              <option value="seco">Seco</option>
+              <option value="resfriado">Resfriado</option>
+              <option value="congelado">Congelado</option>
+            </select>
+          </label>
+          <label>Quantidade
+            <input type="text" id="preview-quantidade" inputmode="numeric" pattern="[0-9]*" />
+          </label>
+          <label>Peso/volume por unidade
+            <input type="text" id="preview-peso-volume" inputmode="decimal" />
+          </label>
+          <label>Unidade
+            <select id="preview-unidade">
+              <option value="">-</option>
+              <option value="g">g</option>
+              <option value="ml">ml</option>
+              <option value="kg">kg</option>
+              <option value="l">l</option>
+            </select>
+          </label>
+          <button id="add-btn">Adicionar</button>
+        </div>
+      </section>
+
+      <div id="toast" hidden></div>
+
+      <section id="table-section">
+        <div id="search-bar">
+          <input type="text" id="search-input" inputmode="search" autocomplete="off" placeholder="Pesquisar produto..." />
+          <button id="search-clear" type="button" aria-label="Limpar pesquisa" hidden>&#10005;</button>
+        </div>
+        <table id="produtos-table">
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>Tipo</th>
+              <th>Quantidade</th>
+              <th>Lote</th>
+              <th>Vencimento</th>
+              <th>Responsável</th>
+              <th>Criado em</th>
+              <th>Qtd (KG/L)</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="produtos-tbody"></tbody>
+        </table>
+      </section>
+    </main>
+  </div>
 
   <script type="module" src="js/app.js"></script>
 </body>

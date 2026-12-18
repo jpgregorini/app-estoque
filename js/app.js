@@ -1,4 +1,6 @@
 import { supabase } from './supabaseClient.js';
+import { onSession, signInWithGoogle, signOut } from './auth.js';
+import { nomeResponsavel } from './authUser.js';
 import { findCatalogMatch } from './catalogMatch.js';
 import { findDuplicateProduto } from './duplicateCheck.js';
 import { renderCatalogBadge, renderDuplicateBadge, renderTable } from './render.js';
@@ -11,7 +13,15 @@ let catalogo = [];
 let produtos = [];
 let currentMatch = null;
 let termoBusca = '';
+let usuarioAtual = null;
+let iniciado = false;
 
+const loginSection = document.getElementById('login-section');
+const loginBtn = document.getElementById('login-btn');
+const loginError = document.getElementById('login-error');
+const appSection = document.getElementById('app-section');
+const userName = document.getElementById('user-name');
+const logoutBtn = document.getElementById('logout-btn');
 const photoInput = document.getElementById('photo-input');
 const previewSection = document.getElementById('preview-section');
 const previewNome = document.getElementById('preview-nome');
@@ -280,4 +290,56 @@ async function init() {
   exportBtn.addEventListener('click', () => exportToXlsx(produtos));
 }
 
-init();
+function mostrarLogin() {
+  appSection.hidden = true;
+  loginSection.hidden = false;
+}
+
+function mostrarApp(user) {
+  usuarioAtual = user;
+  userName.textContent = nomeResponsavel(user);
+  loginSection.hidden = true;
+  appSection.hidden = false;
+}
+
+async function handleLogin() {
+  loginError.hidden = true;
+  loginBtn.disabled = true;
+  try {
+    await signInWithGoogle();
+  } catch (err) {
+    loginError.textContent = `Não deu pra entrar com o Google: ${err.message}`;
+    loginError.hidden = false;
+    loginBtn.disabled = false;
+  }
+}
+
+async function handleLogout() {
+  logoutBtn.disabled = true;
+  try {
+    await signOut();
+  } catch (err) {
+    console.warn('Falha ao sair:', err.message);
+  }
+  location.reload();
+}
+
+loginBtn.addEventListener('click', handleLogin);
+logoutBtn.addEventListener('click', handleLogout);
+
+onSession((session) => {
+  if (!session) {
+    // Sessão acabou (saiu em outra aba ou expirou) depois do app iniciar: recarrega limpo.
+    if (iniciado) {
+      location.reload();
+      return;
+    }
+    mostrarLogin();
+    return;
+  }
+  mostrarApp(session.user);
+  if (!iniciado) {
+    iniciado = true;
+    init();
+  }
+});

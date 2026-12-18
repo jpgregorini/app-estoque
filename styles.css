@@ -4,6 +4,9 @@
 
 * { box-sizing: border-box; }
 
+/* Regras com display: nos elementos não podem anular o atributo hidden. */
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   padding: 1rem;
@@ -16,10 +19,58 @@ header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
   margin-bottom: 1rem;
 }
 
 h1 { font-size: 1.25rem; }
+
+#header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+#header-actions button { white-space: nowrap; }
+
+#user-name {
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+  color: #444;
+}
+
+#logout-btn {
+  font-size: 0.85rem;
+  padding: 0.5rem 0.75rem;
+  background: #e5e7eb;
+  color: #333;
+}
+
+#login-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-top: 2rem;
+  text-align: center;
+}
+
+#login-section h1,
+#login-section p { margin: 0; }
+
+#login-section p { color: #444; }
+
+#login-error {
+  padding: 0.75rem;
+  border-radius: 6px;
+  background: #f8d7da;
+  color: #721c24;
+  font-size: 0.9rem;
+}
 
 button {
   font-size: 1rem;
