@@ -122,6 +122,38 @@ button:disabled {
   border: 1px solid #ccc;
 }
 
+#preview-photos {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.thumb {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  background: #eee;
+}
+
+/* Precisa do id pra vencer "#preview-card label" (coluna) sem mexer nos demais rótulos. */
+#preview-card #verso-button {
+  display: block;
+  text-align: center;
+  padding: 0.75rem;
+  font-size: 1rem;
+  background: #e5e7eb;
+  color: #333;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+#preview-card #verso-button.photo-button-disabled {
+  background: #f0f0f0;
+  color: #999;
+  cursor: not-allowed;
+}
+
 .badge {
   padding: 0.5rem;
   border-radius: 6px;

@@ -27,12 +27,18 @@
 
     <main>
       <section id="capture-section">
-        <label for="photo-input" class="photo-button">📷 Tirar Foto</label>
+        <label for="photo-input" class="photo-button">📷 Foto da frente</label>
         <input type="file" id="photo-input" accept="image/*" capture="environment" hidden />
       </section>
 
       <section id="preview-section" hidden>
         <div id="preview-card">
+          <div id="preview-photos">
+            <img id="thumb-frente" class="thumb" alt="Foto da frente" hidden />
+            <img id="thumb-verso" class="thumb" alt="Foto do verso" hidden />
+          </div>
+          <label for="photo-verso-input" id="verso-button">📷 Foto do verso (opcional)</label>
+          <input type="file" id="photo-verso-input" accept="image/*" capture="environment" hidden />
           <div id="catalog-badge" class="badge"></div>
           <div id="duplicate-badge" class="badge" hidden></div>
           <label>Nome do produto
@@ -44,6 +50,12 @@
               <option value="resfriado">Resfriado</option>
               <option value="congelado">Congelado</option>
             </select>
+          </label>
+          <label>Lote
+            <input type="text" id="preview-lote" autocomplete="off" />
+          </label>
+          <label>Vencimento
+            <input type="date" id="preview-vencimento" />
           </label>
           <label>Quantidade
             <input type="text" id="preview-quantidade" inputmode="numeric" pattern="[0-9]*" />

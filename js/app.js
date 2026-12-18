@@ -2,7 +2,9 @@ import { supabase } from './supabaseClient.js';
 import { onSession, signInWithGoogle, signOut } from './auth.js';
 import { nomeResponsavel } from './authUser.js';
 import { findCatalogMatch } from './catalogMatch.js';
+import { isIsoDate } from './dates.js';
 import { findDuplicateProduto } from './duplicateCheck.js';
+import { mergeVersoAnalysis } from './previewMerge.js';
 import { renderCatalogBadge, renderDuplicateBadge, renderTable } from './render.js';
 import { filtrarProdutos } from './searchProdutos.js';
 import { buildExportRows } from './xlsxExport.js';
@@ -15,6 +17,13 @@ let currentMatch = null;
 let termoBusca = '';
 let usuarioAtual = null;
 let iniciado = false;
+// Fotos escolhidas do produto em edição (a mesma imagem JPEG vai pra IA e, na Task 8, pro bucket).
+// PhotoData = { base64, mediaType: 'image/jpeg', blob }
+let fotos = { frente: null, verso: null };
+let uploadId = crypto.randomUUID();
+const thumbUrls = { frente: null, verso: null };
+// Cada análise (frente ou verso) pega um número; só a mais recente pode escrever no card.
+let analiseAtual = 0;
 
 const loginSection = document.getElementById('login-section');
 const loginBtn = document.getElementById('login-btn');
@@ -23,9 +32,15 @@ const appSection = document.getElementById('app-section');
 const userName = document.getElementById('user-name');
 const logoutBtn = document.getElementById('logout-btn');
 const photoInput = document.getElementById('photo-input');
+const photoVersoInput = document.getElementById('photo-verso-input');
+const versoButton = document.getElementById('verso-button');
+const thumbFrente = document.getElementById('thumb-frente');
+const thumbVerso = document.getElementById('thumb-verso');
 const previewSection = document.getElementById('preview-section');
 const previewNome = document.getElementById('preview-nome');
 const previewTipo = document.getElementById('preview-tipo');
+const previewLote = document.getElementById('preview-lote');
+const previewVencimento = document.getElementById('preview-vencimento');
 const previewQuantidade = document.getElementById('preview-quantidade');
 const previewPesoVolume = document.getElementById('preview-peso-volume');
 const previewUnidade = document.getElementById('preview-unidade');
@@ -55,7 +70,17 @@ function showToast(message) {
   setTimeout(() => { toast.hidden = true; }, 4000);
 }
 
-function resizeImageForUpload(file, maxDimension = 1024, quality = 0.8) {
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Falha ao ler imagem comprimida'));
+    reader.onload = () => resolve(String(reader.result).split(',')[1]);
+    reader.readAsDataURL(blob);
+  });
+}
+
+// Redimensiona (máx. 1600px) e comprime em JPEG. O base64 sai do MESMO blob que vai pro bucket.
+function resizeImageForUpload(file, maxDimension = 1600, quality = 0.8) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     const reader = new FileReader();
@@ -69,8 +94,15 @@ function resizeImageForUpload(file, maxDimension = 1024, quality = 0.8) {
         canvas.height = Math.round(img.height * scale);
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg', quality);
-        resolve({ base64: dataUrl.split(',')[1], mediaType: 'image/jpeg' });
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            reject(new Error('Falha ao comprimir imagem'));
+            return;
+          }
+          blobToBase64(blob)
+            .then((base64) => resolve({ base64, mediaType: 'image/jpeg', blob }))
+            .catch(reject);
+        }, 'image/jpeg', quality);
       };
       img.src = reader.result;
     };
@@ -78,45 +110,156 @@ function resizeImageForUpload(file, maxDimension = 1024, quality = 0.8) {
   });
 }
 
+function mostrarMiniatura(lado, blob) {
+  const img = lado === 'frente' ? thumbFrente : thumbVerso;
+  if (thumbUrls[lado]) URL.revokeObjectURL(thumbUrls[lado]);
+  if (blob) {
+    thumbUrls[lado] = URL.createObjectURL(blob);
+    img.src = thumbUrls[lado];
+    img.hidden = false;
+  } else {
+    thumbUrls[lado] = null;
+    img.removeAttribute('src');
+    img.hidden = true;
+  }
+}
+
+function definirFoto(lado, photo) {
+  fotos[lado] = photo;
+  mostrarMiniatura(lado, photo ? photo.blob : null);
+}
+
+// Enquanto a IA analisa: não deixa adicionar nem trocar o verso (evita corrida e dados pela metade).
+function setAnalisando(ativo) {
+  addBtn.disabled = ativo;
+  photoVersoInput.disabled = ativo;
+  versoButton.classList.toggle('photo-button-disabled', ativo);
+}
+
+function sessaoExpirada() {
+  showToast('Sessão expirada, entre de novo');
+  setTimeout(() => location.reload(), 1500);
+  const err = new Error('Sessão expirada');
+  err.sessaoExpirada = true;
+  return err;
+}
+
+async function analisarFotos(lista) {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw sessaoExpirada();
+
+  const response = await fetch('/api/analyze', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({
+      images: lista.map(({ lado, foto }) => ({ imageBase64: foto.base64, mediaType: foto.mediaType, lado })),
+    }),
+  });
+  if (response.status === 401) throw sessaoExpirada();
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.error || `Erro ${response.status}`);
+  }
+  return response.json();
+}
+
+function falhaDeAnalise(err) {
+  if (err.sessaoExpirada) return;
+  showToast(`Não deu pra analisar a foto: ${err.message}. Preencha manualmente.`);
+}
+
 async function handlePhotoSelected(event) {
   const file = event.target.files[0];
   event.target.value = '';
   if (!file) return;
 
-  addBtn.disabled = true;
+  // Nova foto da frente = novo produto: zera o card, descarta o verso e gera novo uploadId.
+  const analise = ++analiseAtual;
+  setAnalisando(true);
   previewSection.hidden = false;
   previewNome.value = '';
   previewTipo.value = 'seco';
+  previewLote.value = '';
+  previewVencimento.value = '';
   previewQuantidade.value = '';
   previewPesoVolume.value = '';
   previewUnidade.value = '';
   currentMatch = null;
   renderCatalogBadge(null);
   renderDuplicateBadge(null);
+  definirFoto('frente', null);
+  definirFoto('verso', null);
+  uploadId = crypto.randomUUID();
 
   try {
-    const { base64, mediaType } = await resizeImageForUpload(file);
-    const response = await fetch('/api/analyze', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ imageBase64: base64, mediaType }),
-    });
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({}));
-      throw new Error(body.error || `Erro ${response.status}`);
-    }
-    const { nome_produto, tipo, peso_volume_unidade, unidade_medida } = await response.json();
+    const frente = await resizeImageForUpload(file);
+    if (analise !== analiseAtual) return;
+    definirFoto('frente', frente);
+
+    const resultado = await analisarFotos([{ lado: 'frente', foto: frente }]);
+    if (analise !== analiseAtual) return;
+
+    const { nome_produto, tipo, peso_volume_unidade, unidade_medida, lote, vencimento } = resultado;
     previewNome.value = nome_produto;
     previewTipo.value = tipo;
     previewPesoVolume.value = peso_volume_unidade ?? '';
     previewUnidade.value = unidade_medida ?? '';
+    previewLote.value = lote ?? '';
+    previewVencimento.value = isIsoDate(vencimento) ? vencimento : '';
     currentMatch = findCatalogMatch(nome_produto, catalogo);
     renderCatalogBadge(currentMatch);
     renderDuplicateBadge(findDuplicateProduto(nome_produto, produtos));
   } catch (err) {
-    showToast(`Não deu pra analisar a foto: ${err.message}. Preencha manualmente.`);
+    if (analise === analiseAtual) falhaDeAnalise(err);
   } finally {
-    addBtn.disabled = false;
+    if (analise === analiseAtual) setAnalisando(false);
+  }
+}
+
+async function handleVersoSelected(event) {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  if (!fotos.frente) return showToast('Tire primeiro a foto da frente.');
+
+  const analise = ++analiseAtual;
+  setAnalisando(true);
+
+  try {
+    const verso = await resizeImageForUpload(file);
+    if (analise !== analiseAtual) return;
+    definirFoto('verso', verso);
+
+    const resultado = await analisarFotos([
+      { lado: 'frente', foto: fotos.frente },
+      { lado: 'verso', foto: verso },
+    ]);
+    if (analise !== analiseAtual) return;
+
+    // O verso só completa o que está em branco; nome/tipo/badges ficam como estão.
+    const mesclado = mergeVersoAnalysis(
+      {
+        lote: previewLote.value,
+        vencimento: previewVencimento.value,
+        peso_volume_unidade: previewPesoVolume.value,
+        unidade_medida: previewUnidade.value,
+      },
+      {
+        lote: resultado.lote ?? null,
+        vencimento: isIsoDate(resultado.vencimento) ? resultado.vencimento : null,
+        peso_volume_unidade: resultado.peso_volume_unidade ?? null,
+        unidade_medida: resultado.unidade_medida ?? null,
+      }
+    );
+    previewLote.value = mesclado.lote;
+    previewVencimento.value = mesclado.vencimento;
+    previewPesoVolume.value = mesclado.peso_volume_unidade;
+    previewUnidade.value = mesclado.unidade_medida;
+  } catch (err) {
+    if (analise === analiseAtual) falhaDeAnalise(err);
+  } finally {
+    if (analise === analiseAtual) setAnalisando(false);
   }
 }
 
@@ -286,6 +429,7 @@ async function init() {
     searchInput.focus();
   });
   photoInput.addEventListener('change', handlePhotoSelected);
+  photoVersoInput.addEventListener('change', handleVersoSelected);
   addBtn.addEventListener('click', handleAdd);
   exportBtn.addEventListener('click', () => exportToXlsx(produtos));
 }
