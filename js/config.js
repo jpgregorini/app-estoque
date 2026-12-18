@@ -1,2 +1,2 @@
-export const SUPABASE_URL = 'https://ggnihhekkboexpnzxnhf.supabase.co';
-export const SUPABASE_ANON_KEY = 'sb_publishable_GzZemaLrw1IPRb1p7vmMFA_Y6cvSU0U';
+export const SUPABASE_URL = 'https://pnfmkqclpzluchrwnszn.supabase.co';
+export const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBuZm1rcWNscHpsdWNocnduc3puIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MjE1NzEsImV4cCI6MjExMjQ5NzU3MX0.h84U_-9kxa7vLzHZPv44tYgVOiLG9DIT83UtVo1vdrM';
