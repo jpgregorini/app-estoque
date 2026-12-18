@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDataHora, formatQuantidadeTotal } from '../js/format.js';
+import { formatDataHora, formatQuantidadeTotal, formatVencimento } from '../js/format.js';
 import { calcularQuantidadeTotal } from '../js/quantidadeTotal.js';
 
 test('formatDataHora segue o formato dd/mm/aaaa hh:mm', () => {
@@ -37,4 +37,14 @@ test('formatQuantidadeTotal limita a 3 casas decimais', () => {
 
 test('formatQuantidadeTotal retorna "-" quando o resultado é null', () => {
   assert.equal(formatQuantidadeTotal(null), '-');
+});
+
+test('formatVencimento não desloca o dia por fuso', () => {
+  assert.equal(formatVencimento('2026-12-31'), '31/12/2026');
+  assert.equal(formatVencimento('2026-01-01'), '01/01/2026');
+});
+
+test('formatVencimento mostra "-" quando vazio', () => {
+  assert.equal(formatVencimento(null), '-');
+  assert.equal(formatVencimento(''), '-');
 });

@@ -12,3 +12,11 @@ export function formatQuantidadeTotal(resultado) {
   }
   return `${numeroPtBr.format(resultado.valor)} ${resultado.unidade.toUpperCase()}`;
 }
+
+export function formatVencimento(iso) {
+  if (!iso) {
+    return '-';
+  }
+  const [ano, mes, dia] = iso.split('-');
+  return `${dia}/${mes}/${ano}`;
+}
