@@ -9,6 +9,8 @@ test('parseia resposta JSON válida', () => {
     tipo: 'resfriado',
     peso_volume_unidade: null,
     unidade_medida: null,
+    lote: null,
+    vencimento: null,
   });
 });
 
@@ -19,6 +21,8 @@ test('remove cercas de markdown antes de parsear', () => {
     tipo: 'congelado',
     peso_volume_unidade: null,
     unidade_medida: null,
+    lote: null,
+    vencimento: null,
   });
 });
 
@@ -43,6 +47,8 @@ test('parseia peso_volume_unidade e unidade_medida quando presentes', () => {
     tipo: 'resfriado',
     peso_volume_unidade: 250,
     unidade_medida: 'ml',
+    lote: null,
+    vencimento: null,
   });
 });
 
@@ -51,4 +57,24 @@ test('lança erro quando unidade_medida é inválida', () => {
     () => parseAnalyzeResponse('{"nome_produto": "X", "tipo": "seco", "peso_volume_unidade": 5, "unidade_medida": "litro"}'),
     /unidade_medida/
   );
+});
+
+test('parseia lote e vencimento quando presentes', () => {
+  const r = parseAnalyzeResponse('{"nome_produto":"X","tipo":"seco","lote":" L2345 ","vencimento":"2026-12-31"}');
+  assert.equal(r.lote, 'L2345');
+  assert.equal(r.vencimento, '2026-12-31');
+});
+
+test('vencimento em formato inválido vira null sem falhar a análise', () => {
+  for (const v of ['12/2026', 'N/A', 20261231, '2026-02-30']) {
+    const r = parseAnalyzeResponse(JSON.stringify({ nome_produto: 'X', tipo: 'seco', vencimento: v }));
+    assert.equal(r.vencimento, null);
+  }
+});
+
+test('lote numérico vira string; vazio/objeto vira null', () => {
+  const base = { nome_produto: 'X', tipo: 'seco' };
+  assert.equal(parseAnalyzeResponse(JSON.stringify({ ...base, lote: 1234 })).lote, '1234');
+  assert.equal(parseAnalyzeResponse(JSON.stringify({ ...base, lote: '  ' })).lote, null);
+  assert.equal(parseAnalyzeResponse(JSON.stringify({ ...base, lote: {} })).lote, null);
 });

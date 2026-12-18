@@ -1,5 +1,22 @@
+import { isIsoDate } from './dates.js';
+
 export const TIPOS_VALIDOS = ['seco', 'resfriado', 'congelado'];
 export const UNIDADES_VALIDAS = ['g', 'ml', 'kg', 'l'];
+
+function normalizeLote(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(value);
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed || null;
+  }
+  return null;
+}
+
+function normalizeVencimento(value) {
+  return isIsoDate(value) ? value : null;
+}
 
 export function parseAnalyzeResponse(raw) {
   const cleaned = raw
@@ -37,5 +54,7 @@ export function parseAnalyzeResponse(raw) {
     tipo: data.tipo,
     peso_volume_unidade: pesoVolumeUnidade,
     unidade_medida: unidadeMedida,
+    lote: normalizeLote(data.lote),
+    vencimento: normalizeVencimento(data.vencimento),
   };
 }
