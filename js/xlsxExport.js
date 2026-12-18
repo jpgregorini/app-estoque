@@ -1,5 +1,5 @@
 import { calcularQuantidadeTotal } from './quantidadeTotal.js';
-import { formatDataHora, formatQuantidadeTotal } from './format.js';
+import { formatDataHora, formatQuantidadeTotal, formatVencimento } from './format.js';
 
 export function buildExportRows(produtos) {
   const sorted = [...produtos].sort(
@@ -14,5 +14,8 @@ export function buildExportRows(produtos) {
     'QUANTIDADE (KG/L)': formatQuantidadeTotal(
       calcularQuantidadeTotal(p.peso_volume_unidade, p.unidade_medida, p.quantidade)
     ),
+    LOTE: p.lote ?? '-',
+    VENCIMENTO: formatVencimento(p.vencimento),
+    RESPONSÁVEL: p.responsavel ?? '-',
   }));
 }

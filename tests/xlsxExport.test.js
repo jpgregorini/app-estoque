@@ -13,6 +13,9 @@ test('ordena por created_at e renumera ID sequencialmente', () => {
       created_at: '2026-07-14T10:05:00Z',
       peso_volume_unidade: 500,
       unidade_medida: 'g',
+      lote: 'L1',
+      responsavel: 'Ana',
+      vencimento: '2026-12-31',
     },
     {
       id: 2,
@@ -32,6 +35,9 @@ test('ordena por created_at e renumera ID sequencialmente', () => {
       TIPO: 'resfriado',
       'DATA DE CRIAÇÃO': formatDataHora('2026-07-14T09:00:00Z'),
       'QUANTIDADE (KG/L)': '2,5 L',
+      LOTE: '-',
+      VENCIMENTO: '-',
+      RESPONSÁVEL: '-',
     },
     {
       ID: 2,
@@ -40,6 +46,9 @@ test('ordena por created_at e renumera ID sequencialmente', () => {
       TIPO: 'seco',
       'DATA DE CRIAÇÃO': formatDataHora('2026-07-14T10:05:00Z'),
       'QUANTIDADE (KG/L)': '1,5 KG',
+      LOTE: 'L1',
+      VENCIMENTO: '31/12/2026',
+      RESPONSÁVEL: 'Ana',
     },
   ]);
 });
@@ -63,4 +72,26 @@ test('produto sem peso/volume mostra "-" na coluna de quantidade total', () => {
   ];
   const result = buildExportRows(produtos);
   assert.equal(result[0]['QUANTIDADE (KG/L)'], '-');
+});
+
+test('produto sem lote, vencimento e responsável mostra "-" nas três colunas', () => {
+  const produtos = [
+    { id: 1, nome: 'ABACATE', quantidade: 5, tipo: 'resfriado', created_at: '2026-07-14T09:00:00Z' },
+    {
+      id: 2,
+      nome: 'LEITE',
+      quantidade: 2,
+      tipo: 'seco',
+      created_at: '2026-07-14T09:01:00Z',
+      lote: null,
+      vencimento: null,
+      responsavel: null,
+    },
+  ];
+  const result = buildExportRows(produtos);
+  for (const row of result) {
+    assert.equal(row.LOTE, '-');
+    assert.equal(row.VENCIMENTO, '-');
+    assert.equal(row['RESPONSÁVEL'], '-');
+  }
 });

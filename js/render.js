@@ -1,5 +1,5 @@
 import { calcularQuantidadeTotal } from './quantidadeTotal.js';
-import { formatDataHora, formatQuantidadeTotal } from './format.js';
+import { formatDataHora, formatQuantidadeTotal, formatVencimento } from './format.js';
 
 export function renderCatalogBadge(match) {
   const el = document.getElementById('catalog-badge');
@@ -25,7 +25,7 @@ export function renderTable(produtos, handlers, opcoes = {}) {
   tbody.innerHTML = '';
   if (produtos.length === 0 && termo.trim()) {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td colspan="6" class="sem-resultado">Nenhum produto encontrado para "${escapeHtml(termo)}".</td>`;
+    tr.innerHTML = `<td colspan="9" class="sem-resultado">Nenhum produto encontrado para "${escapeHtml(termo)}".</td>`;
     tbody.appendChild(tr);
   }
   for (const p of produtos) {
@@ -35,6 +35,9 @@ export function renderTable(produtos, handlers, opcoes = {}) {
       <td>${escapeHtml(p.nome)}</td>
       <td>${escapeHtml(p.tipo)}</td>
       <td>${p.quantidade}</td>
+      <td>${escapeHtml(p.lote ?? '-')}</td>
+      <td>${formatVencimento(p.vencimento)}</td>
+      <td>${escapeHtml(p.responsavel ?? '-')}</td>
       <td>${formatDataHora(p.created_at)}</td>
       <td>${formatQuantidadeTotal(calcularQuantidadeTotal(p.peso_volume_unidade, p.unidade_medida, p.quantidade))}</td>
       <td class="col-acoes">
