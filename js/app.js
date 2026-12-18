@@ -2,8 +2,11 @@ import { supabase } from './supabaseClient.js';
 import { onSession, signInWithGoogle, signOut } from './auth.js';
 import { nomeResponsavel } from './authUser.js';
 import { findCatalogMatch } from './catalogMatch.js';
-import { isIsoDate } from './dates.js';
+import { isIsoDate, parseDataBr } from './dates.js';
 import { findDuplicateProduto } from './duplicateCheck.js';
+import { formatVencimento } from './format.js';
+import { buildFotoPath } from './fotoPath.js';
+import { uploadFoto } from './fotoStorage.js';
 import { mergeVersoAnalysis } from './previewMerge.js';
 import { renderCatalogBadge, renderDuplicateBadge, renderTable } from './render.js';
 import { filtrarProdutos } from './searchProdutos.js';
@@ -24,6 +27,9 @@ let uploadId = crypto.randomUUID();
 const thumbUrls = { frente: null, verso: null };
 // Cada análise (frente ou verso) pega um número; só a mais recente pode escrever no card.
 let analiseAtual = 0;
+// Estados que travam o botão Adicionar: IA analisando ou envio (upload + insert) em andamento.
+let analisando = false;
+let adicionando = false;
 
 const loginSection = document.getElementById('login-section');
 const loginBtn = document.getElementById('login-btn');
@@ -129,11 +135,18 @@ function definirFoto(lado, photo) {
   mostrarMiniatura(lado, photo ? photo.blob : null);
 }
 
-// Enquanto a IA analisa: não deixa adicionar nem trocar o verso (evita corrida e dados pela metade).
+// Enquanto a IA analisa ou o produto está sendo enviado: não deixa adicionar nem trocar o verso
+// (evita corrida, envio duplicado e dados pela metade).
+function atualizarControles() {
+  const ocupado = analisando || adicionando;
+  addBtn.disabled = ocupado;
+  photoVersoInput.disabled = ocupado;
+  versoButton.classList.toggle('photo-button-disabled', ocupado);
+}
+
 function setAnalisando(ativo) {
-  addBtn.disabled = ativo;
-  photoVersoInput.disabled = ativo;
-  versoButton.classList.toggle('photo-button-disabled', ativo);
+  analisando = ativo;
+  atualizarControles();
 }
 
 function sessaoExpirada() {
@@ -263,7 +276,18 @@ async function handleVersoSelected(event) {
   }
 }
 
+function limparAposAdicionar() {
+  previewSection.hidden = true;
+  definirFoto('frente', null);
+  definirFoto('verso', null);
+  previewLote.value = '';
+  previewVencimento.value = '';
+}
+
 async function handleAdd() {
+  if (!usuarioAtual) return showToast('Sessão expirada, entre de novo');
+  if (!fotos.frente) return showToast('Tire a foto da frente do produto.');
+
   const nome = previewNome.value.trim();
   const tipo = previewTipo.value;
   const quantidadeStr = previewQuantidade.value.trim();
@@ -285,22 +309,58 @@ async function handleAdd() {
     }
   }
 
-  addBtn.disabled = true;
+  // Vazio vira null (nunca ''): a tabela e o export mostram '-' só pra null.
+  const lote = previewLote.value.trim() || null;
+  const vencimento = previewVencimento.value.trim() || null;
+  if (vencimento !== null && !isIsoDate(vencimento)) return showToast('Vencimento inválido.');
+
+  // Tira uma "foto" do estado agora: se o usuário começar outro produto durante o envio,
+  // este insert continua com os dados do produto que ele clicou em Adicionar.
+  const { frente, verso } = fotos;
+  const idDoEnvio = uploadId;
+  const analiseNoInicio = analiseAtual;
+  const produtoNovo = currentMatch === null;
+  const userId = usuarioAtual.id;
+  const responsavel = nomeResponsavel(usuarioAtual);
+
+  adicionando = true;
+  atualizarControles();
   try {
+    const frentePath = buildFotoPath(userId, idDoEnvio, 'frente');
+    const versoPath = verso ? buildFotoPath(userId, idDoEnvio, 'verso') : null;
+
+    // Só insere se TODOS os uploads deram certo. Mesmo caminho + upsert: o retry sobrescreve.
+    try {
+      await Promise.all([
+        uploadFoto(frentePath, frente.blob),
+        verso ? uploadFoto(versoPath, verso.blob) : Promise.resolve(),
+      ]);
+    } catch (err) {
+      showToast(`Erro ao enviar foto: ${err.message}`);
+      return;
+    }
+
     const { error } = await supabase.from('produtos').insert({
       nome,
       tipo,
       quantidade,
-      produto_novo: currentMatch === null,
+      produto_novo: produtoNovo,
       peso_volume_unidade: pesoVolumeUnidade,
       unidade_medida: unidadeMedida,
+      responsavel,
+      lote,
+      vencimento,
+      foto_frente_path: frentePath,
+      foto_verso_path: versoPath,
     });
     if (error) throw error;
-    previewSection.hidden = true;
+    // Se outra foto/análise começou durante o envio, o card já é de outro produto: não mexe.
+    if (analiseAtual === analiseNoInicio) limparAposAdicionar();
   } catch (err) {
     showToast(`Erro ao adicionar: ${err.message}`);
   } finally {
-    addBtn.disabled = false;
+    adicionando = false;
+    atualizarControles();
   }
 }
 
@@ -348,6 +408,25 @@ async function onEditProduto(produto) {
     novaUnidadeFinal = unidadeTrim;
   }
 
+  const novoLoteStr = window.prompt('Lote (deixe em branco se não souber):', produto.lote ?? '');
+  if (novoLoteStr === null) return;
+  const novoVencimentoStr = window.prompt(
+    'Vencimento dd/mm/aaaa (deixe em branco se não souber):',
+    produto.vencimento ? formatVencimento(produto.vencimento) : ''
+  );
+  if (novoVencimentoStr === null) return;
+
+  const novoLote = novoLoteStr.trim() || null;
+  const vencimentoTrim = novoVencimentoStr.trim();
+  let novoVencimento = null;
+  if (vencimentoTrim) {
+    novoVencimento = parseDataBr(vencimentoTrim);
+    if (novoVencimento === null) {
+      window.alert('Vencimento inválido. Use dd/mm/aaaa.');
+      return;
+    }
+  }
+
   const { error } = await supabase
     .from('produtos')
     .update({
@@ -356,6 +435,8 @@ async function onEditProduto(produto) {
       quantidade: novaQuantidade,
       peso_volume_unidade: novoPesoVolumeUnidade,
       unidade_medida: novaUnidadeFinal,
+      lote: novoLote,
+      vencimento: novoVencimento,
     })
     .eq('id', produto.id);
   if (error) window.alert(`Erro ao salvar: ${error.message}`);
